@@ -1,6 +1,6 @@
 package cl.prospin.controller;
 
-import cl.prospin.dto.BoletaDto.BoletaRequest;
+import cl.prospin.dto.BoletaDto.PagoRequest;
 import cl.prospin.service.PagoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -39,8 +39,8 @@ public class PagosController {
             @ApiResponse(responseCode = "409", description = "Stock insuficiente"),
             @ApiResponse(responseCode = "502", description = "No se pudo conectar con Webpay")
     })
-    public Map<String, Object> iniciar(@Valid @RequestBody BoletaRequest req, Authentication auth) {
-        return pagos.iniciar(auth.getName(), req.items(), dirPublica());
+    public Map<String, Object> iniciar(@Valid @RequestBody PagoRequest req, Authentication auth) {
+        return pagos.iniciar(auth.getName(), req.items(), req.despacho(), dirPublica());
     }
 
     // Webpay devuelve al navegador aquí (GET o POST). Confirma el pago y redirige a la tienda.
@@ -61,7 +61,7 @@ public class PagosController {
                 destino = (r.aprobada() ? "pago=ok" : "pago=rechazado") + "&boleta=" + r.boletaId();
             } else if (tbkToken != null && ordenCompra != null && ordenCompra.startsWith("B")) {
                 long id = Long.parseLong(ordenCompra.substring(1));
-                pagos.cancelar(id);
+                pagos.cancelar(id, tbkToken);
                 destino = "pago=cancelado&boleta=" + id;
             } else {
                 destino = "pago=error";
@@ -75,7 +75,11 @@ public class PagosController {
     }
 
     // Dirección por la que el navegador llegó (IP o dominio actual), sin puerto si es el 80
+    @org.springframework.beans.factory.annotation.Value("${PUBLIC_URL:}")
+    private String publicUrl;
+
     private String dirPublica() {
+        if (!publicUrl.isBlank()) return publicUrl.replaceAll("/+$", "");
         return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
     }
 }

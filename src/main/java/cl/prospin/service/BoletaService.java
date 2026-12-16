@@ -49,8 +49,14 @@ public class BoletaService {
 
     // Boleta a la espera del pago en Webpay: reserva el stock hasta confirmar o rechazar
     @Transactional
-    public Boleta crearPendiente(String emailCliente, List<ItemBoleta> items) {
-        return construir(emailCliente, items, "PENDIENTE");
+    public Boleta crearPendiente(String emailCliente, List<ItemBoleta> items, cl.prospin.dto.BoletaDto.Despacho datos) {
+        Boleta venta = construir(emailCliente, items, "PENDIENTE");
+        venta.setDestinatario(datos.nombre());
+        venta.setCorreoDespacho(datos.email());
+        venta.setTelefonoDespacho(datos.telefono());
+        venta.setDireccion(datos.direccion());
+        venta.setComuna(datos.comuna());
+        return venta;
     }
 
     private Boleta construir(String emailCliente, List<ItemBoleta> items, String estado) {
@@ -179,6 +185,9 @@ public class BoletaService {
     public void anular(Long id) {
         Boleta boleta = boletas.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Boleta no encontrada"));
+        if (!"PAGADA".equals(boleta.getEstado()) || boleta.getTokenWebpay()!=null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Solo se anulan ventas presenciales");
+        }
         for (DetalleBoleta detalle : boleta.getDetalles()) {
             Producto producto = detalle.getProducto();
             producto.setStock(producto.getStock() + detalle.getCantidad());

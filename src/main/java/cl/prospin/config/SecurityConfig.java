@@ -54,7 +54,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**").hasRole("ADMIN")
 
                 // Boletas: CLIENTE y ADMIN compran; ADMIN y VENDEDOR ven órdenes; solo ADMIN anula
-                .requestMatchers(HttpMethod.POST, "/api/v1/boletas").hasAnyRole("ADMIN", "CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/v1/boletas").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/boletas/**").hasAnyRole("ADMIN", "VENDEDOR", "CLIENTE")
                 .requestMatchers("/api/v1/boletas/**").hasRole("ADMIN")
 

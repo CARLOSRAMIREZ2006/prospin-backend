@@ -162,6 +162,18 @@ class IntegracionApiTest {
         assertTrue(usuarios.size() >= 3);
     }
 
+    @Test
+    void clienteNoPuedeEmitirBoletaPagada() throws Exception {
+        assertEquals(403, comprar(login(CLIENTE, CLIENTE_PASS), 1L, 1).getResponse().getStatus());
+    }
+
+    @Test
+    void pagoExigeDespacho() throws Exception {
+        mvc.perform(post("/api/v1/pagos/iniciar").header("Authorization","Bearer "+login(CLIENTE,CLIENTE_PASS))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[{\"productoId\":1,\"cantidad\":1}]}"))
+            .andExpect(status().isBadRequest());
+    }
+
     // ---------- lógica de compra ----------
 
     @Test
@@ -170,7 +182,7 @@ class IntegracionApiTest {
         String admin = login(ADMIN, ADMIN_PASS);
         long productoId = crearProducto(admin, 10);
 
-        MvcResult r = comprar(cliente, productoId, 2);
+        MvcResult r = comprar(admin, productoId, 2);
         assertEquals(201, r.getResponse().getStatus());
         JsonNode boleta = json.readTree(r.getResponse().getContentAsString());
         assertEquals(2000, boleta.get("total").asInt());
@@ -185,7 +197,7 @@ class IntegracionApiTest {
         String admin = login(ADMIN, ADMIN_PASS);
         long productoId = crearProducto(admin, 1);
 
-        assertEquals(409, comprar(cliente, productoId, 2).getResponse().getStatus());
+        assertEquals(409, comprar(admin, productoId, 2).getResponse().getStatus());
         assertEquals(1, leer("/api/v1/productos/" + productoId, admin).get("stock").asInt());
     }
 
@@ -194,7 +206,7 @@ class IntegracionApiTest {
         String cliente = login(CLIENTE, CLIENTE_PASS);
         String admin = login(ADMIN, ADMIN_PASS);
         long productoId = crearProducto(admin, 5);
-        long boletaId = json.readTree(comprar(cliente, productoId, 1).getResponse().getContentAsString()).get("id").asLong();
+        long boletaId = json.readTree(comprar(admin, productoId, 1).getResponse().getContentAsString()).get("id").asLong();
 
         // Otro cliente recién registrado
         String email = "prueba-" + UUID.randomUUID().toString().substring(0, 8) + "@prospin.cl";
@@ -237,7 +249,7 @@ class IntegracionApiTest {
         String cliente = login(CLIENTE, CLIENTE_PASS);
         String admin = login(ADMIN, ADMIN_PASS);
         long productoId = crearProducto(admin, 6);
-        long boletaId = json.readTree(comprar(cliente, productoId, 4).getResponse().getContentAsString()).get("id").asLong();
+        long boletaId = json.readTree(comprar(admin, productoId, 4).getResponse().getContentAsString()).get("id").asLong();
         assertEquals(2, leer("/api/v1/productos/" + productoId, admin).get("stock").asInt());
 
         mvc.perform(delete("/api/v1/boletas/" + boletaId).header("Authorization", "Bearer " + admin))

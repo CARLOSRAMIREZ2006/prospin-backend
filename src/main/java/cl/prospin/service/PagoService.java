@@ -73,8 +73,8 @@ public class PagoService {
 
     // Crea la boleta pendiente y la transacción en Webpay; devuelve la URL y el token para redirigir al cliente
     // baseUrl es la dirección por la que llegó el cliente (p. ej. http://IP-actual), así no depende de una IP fija
-    public Map<String, Object> iniciar(String email, List<ItemBoleta> items, String dirPublica) {
-        Boleta boleta = boletas.crearPendiente(email, items);
+    public Map<String, Object> iniciar(String email, List<ItemBoleta> items, cl.prospin.dto.BoletaDto.Despacho despacho, String dirPublica) {
+        Boleta boleta = boletas.crearPendiente(email, items, despacho);
         Map<String, Object> cuerpo = Map.of(
                 "buy_order", "B" + boleta.getId(),
                 "session_id", "S" + boleta.getId() + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
@@ -84,6 +84,8 @@ public class PagoService {
             ResponseEntity<Map> r = http.exchange(this.baseUrl + RUTA, HttpMethod.POST,
                     new HttpEntity<>(cuerpo, cabeceras()), Map.class);
             Map<?, ?> datos = r.getBody();
+            if (datos==null || !(datos.get("token") instanceof String) || !(datos.get("url") instanceof String))
+                throw new RestClientException("Respuesta incompleta");
             String token = (String) datos.get("token");
             String url = (String) datos.get("url");
             boletas.guardarToken(boleta.getId(), token);
@@ -106,6 +108,10 @@ public class PagoService {
             ResponseEntity<Map> r = http.exchange(baseUrl + RUTA + "/" + token, HttpMethod.PUT,
                     new HttpEntity<>(Map.of(), cabeceras()), Map.class);
             Map<?, ?> datos = r.getBody();
+            if (datos == null || !("B"+boleta.getId()).equals(datos.get("buy_order"))
+                    || !(datos.get("amount") instanceof Number monto) || monto.doubleValue()!=boleta.getTotal()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"Conciliar pago con Webpay");
+            }
             boolean aprobada = "AUTHORIZED".equals(datos.get("status"))
                     && Integer.valueOf(0).equals(datos.get("response_code"));
             if (aprobada) {
@@ -122,13 +128,13 @@ public class PagoService {
             if ("PAGADA".equals(actual.getEstado())) {
                 return new Resultado(actual.getId(), true);
             }
-            boletas.rechazar(boleta.getId());
-            return new Resultado(boleta.getId(), false);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"Confirmación inconclusa", e);
         }
     }
 
     // El cliente anuló el pago en Webpay
-    public void cancelar(Long boletaId) {
+    public synchronized void cancelar(Long boletaId, String token) {
+        if (!boletas.buscarPorToken(token).getId().equals(boletaId)) throw new IllegalArgumentException();
         boletas.rechazar(boletaId);
     }
 }

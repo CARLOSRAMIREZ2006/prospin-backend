@@ -29,7 +29,7 @@ public class BoletaController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crea una boleta. El precio se toma de la base de datos y se descuenta el stock")
+    @Operation(summary = "Registra una venta presencial ya cobrada (solo ADMIN). El precio se toma de la base de datos y se descuenta el stock")
     @ApiResponses({@ApiResponse(responseCode = "201", description = "Creado correctamente"), @ApiResponse(responseCode = "400", description = "Datos inválidos"), @ApiResponse(responseCode = "401", description = "Sin token o token inválido/vencido"), @ApiResponse(responseCode = "403", description = "El rol del usuario no tiene permiso"), @ApiResponse(responseCode = "404", description = "Recurso no encontrado"), @ApiResponse(responseCode = "409", description = "Conflicto: dato duplicado, stock insuficiente o registro en uso")})
     public Boleta crear(@Valid @RequestBody BoletaRequest req, Authentication auth) {
         return service.crear(auth.getName(), req.items());

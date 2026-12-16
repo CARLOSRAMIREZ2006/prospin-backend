@@ -35,7 +35,14 @@ public class Boleta {
     private String estado = "PAGADA";
 
     @Column(length = 120)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String tokenWebpay;
+
+    private String destinatario;
+    private String correoDespacho;
+    private String telefonoDespacho;
+    private String direccion;
+    private String comuna;
 
     @OneToMany(mappedBy = "boleta", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetalleBoleta> detalles = new ArrayList<>();
